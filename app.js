@@ -1,6 +1,6 @@
 const $=id=>document.getElementById(id);
 const KEY='inkstock_v1', CLOUD='inkstock_cloud_config';
-let products=[], tx=[], mode='local', supabase=null, user=null, activePage='dashboard';
+let products=[], tx=[], mode='local', sbClient=null, user=null, activePage='dashboard';
 const colors={BLACK:'#111827',CYAN:'#0891b2',MAGENTA:'#db2777',YELLOW:'#ca8a04'};
 const defaults=[['003','Black','BK'],['003','Cyan','C'],['003','Magenta','M'],['003','Yellow','Y'],['664','Black','BK'],['664','Cyan','C'],['664','Magenta','M'],['664','Yellow','Y']];
 function dateToday(){return new Date().toISOString().slice(0,10)}
@@ -9,8 +9,8 @@ function loadLocal(){let d=JSON.parse(localStorage.getItem(KEY)||'{}');products=
 function saveLocal(){localStorage.setItem(KEY,JSON.stringify({products,tx}))}
 function cfg(){return JSON.parse(localStorage.getItem(CLOUD)||'{}')}
 async function init(){
- const c=cfg(); if(c.url&&c.key&&window.supabase){try{supabase=window.supabase.createClient(c.url,c.key);$('supabaseUrl').value=c.url;$('supabaseKey').value=c.key}catch(e){}}
- if(supabase){ $('setupNotice').textContent='Cloud terkonfigurasi. Login untuk mengakses data bersama.';}
+ const c=cfg(); if(c.url&&c.key&&window.supabase){try{sbClient=window.supabase.createClient(c.url,c.key);$('supabaseUrl').value=c.url;$('supabaseKey').value=c.key}catch(e){}}
+ if(sbClient){ $('setupNotice').textContent='Cloud terkonfigurasi. Login untuk mengakses data bersama.';}
  $('localBtn').onclick=()=>{mode='local';loadLocal();showApp()};
  $('loginBtn').onclick=login;
  $('logoutBtn').onclick=()=>{user=null;mode='local';$('app').classList.add('hidden');$('login').classList.remove('hidden')};
@@ -30,14 +30,14 @@ async function init(){
  $('saveCloudBtn').onclick=saveCloud;
  $('modalClose').onclick=closeModal;
  $('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
- if(!supabase){loadLocal();showApp()} else { $('login').classList.remove('hidden');$('app').classList.add('hidden');}
+ if(!sbClient){loadLocal();showApp()} else { $('login').classList.remove('hidden');$('app').classList.add('hidden');}
 }
 async function login(){
- if(!supabase){toast('Konfigurasi Supabase terlebih dahulu');goLoginSettingsHint();return}
+ if(!sbClient){toast('Konfigurasi Supabase terlebih dahulu');goLoginSettingsHint();return}
  const email=$('email').value.trim(),password=$('password').value;
  if(!email||!password){toast('Isi email dan password');return}
- let res=await supabase.auth.signInWithPassword({email,password});
- if(res.error){let sign=await supabase.auth.signUp({email,password});if(sign.error){toast(sign.error.message);return} if(sign.data.session){user=sign.data.user;mode='cloud';await loadCloud();showApp();toast('Akun dibuat')}}else{user=res.data.user;mode='cloud';await loadCloud();showApp()}
+ let res=await sbClient.auth.signInWithPassword({email,password});
+ if(res.error){let sign=await sbClient.auth.signUp({email,password});if(sign.error){toast(sign.error.message);return} if(sign.data.session){user=sign.data.user;mode='cloud';await loadCloud();showApp();toast('Akun dibuat')}}else{user=res.data.user;mode='cloud';await loadCloud();showApp()}
 }
 function goLoginSettingsHint(){toast('Buka README untuk setup Supabase atau gunakan Mode Lokal')}
 function showApp(){$('login').classList.add('hidden');$('app').classList.remove('hidden');$('connectionLabel').textContent=mode==='cloud'?'● Cloud database':'● Mode lokal';$('storageMode').textContent=mode==='cloud'?'Cloud database':'Local storage (perangkat ini)';go(activePage);render()}
@@ -85,16 +85,16 @@ function transactionForm(type='out',id=null){
  $('txForm').onsubmit=async e=>{e.preventDefault();let fd=new FormData(e.target),kind=fd.get('type'),prod=products.find(x=>x.id===fd.get('product')),qty=Number(fd.get('qty'));if(!prod)return;if(kind==='out'&&qty>prod.stock){toast('Stok tidak mencukupi');return}prod.stock+=kind==='in'?qty:-qty;tx.push({id:crypto.randomUUID(),productId:prod.id,productLabel:productName(prod),type:kind,qty,date:fd.get('date'),requester:fd.get('requester').trim(),note:fd.get('note').trim()});await persist();closeModal();render();toast('Transaksi tersimpan');};
 }
 async function seed(){let added=0;for(const [series,color,code] of defaults){if(!products.some(p=>p.series===series&&p.color===color)){products.push({id:crypto.randomUUID(),series,color,code,printer:'',stock:0,min:2});added++}}await persist();render();toast(added?`${added} jenis tinta ditambahkan`:'Data 003 dan 664 sudah tersedia')}
-async function persist(){if(mode==='cloud'&&supabase&&user){await saveCloudData();}else saveLocal()}
+async function persist(){if(mode==='cloud'&&sbClient&&user){await saveCloudData();}else saveLocal()}
 async function saveCloud(){let url=$('supabaseUrl').value.trim(),key=$('supabaseKey').value.trim();if(!url||!key){toast('URL dan anon key harus diisi');return}localStorage.setItem(CLOUD,JSON.stringify({url,key}));location.reload()}
-async function loadCloud(){try{let a=await supabase.from('inkstock_products').select('*');let b=await supabase.from('inkstock_transactions').select('*');if(a.error||b.error)throw(a.error||b.error);products=a.data.map(x=>({id:x.id,series:x.series,color:x.color,code:x.code,printer:x.printer,stock:x.stock,min:x.min}));tx=b.data.map(x=>({id:x.id,productId:x.product_id,productLabel:x.product_label,type:x.type,qty:x.qty,date:x.date,requester:x.requester,note:x.note}));}catch(e){toast('Cloud load gagal: '+e.message);mode='local';loadLocal()}}
+async function loadCloud(){try{let a=await sbClient.from('inkstock_products').select('*');let b=await sbClient.from('inkstock_transactions').select('*');if(a.error||b.error)throw(a.error||b.error);products=a.data.map(x=>({id:x.id,series:x.series,color:x.color,code:x.code,printer:x.printer,stock:x.stock,min:x.min}));tx=b.data.map(x=>({id:x.id,productId:x.product_id,productLabel:x.product_label,type:x.type,qty:x.qty,date:x.date,requester:x.requester,note:x.note}));}catch(e){toast('Cloud load gagal: '+e.message);mode='local';loadLocal()}}
 async function saveCloudData(){
  // Upsert product state. Transaction history is append-only; store latest app state.
  let pRows=products.map(p=>({id:p.id,series:p.series,color:p.color,code:p.code,printer:p.printer,stock:p.stock,min:p.min,owner:user.id}));
- let pRes=await supabase.from('inkstock_products').upsert(pRows);if(pRes.error){toast('Simpan produk gagal: '+pRes.error.message);return}
+ let pRes=await sbClient.from('inkstock_products').upsert(pRows);if(pRes.error){toast('Simpan produk gagal: '+pRes.error.message);return}
  // transactions upsert is used for simplicity; RLS restricts records to current owner
  let tRows=tx.map(t=>({id:t.id,product_id:t.productId,product_label:t.productLabel,type:t.type,qty:t.qty,date:t.date,requester:t.requester,note:t.note,owner:user.id}));
- let tRes=await supabase.from('inkstock_transactions').upsert(tRows);if(tRes.error)toast('Simpan transaksi gagal: '+tRes.error.message);
+ let tRes=await sbClient.from('inkstock_transactions').upsert(tRows);if(tRes.error)toast('Simpan transaksi gagal: '+tRes.error.message);
 }
 function exportCSV(){let rows=[['Tanggal','Produk','Transaksi','Jumlah','Nama Peminta','Catatan'],...tx.map(t=>[t.date,t.productLabel||lookup(t.productId),t.type==='in'?'Masuk':'Keluar',t.qty,t.requester,t.note])];let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\n');download('inkstock-transaksi.csv',csv,'text/csv');}
 function backup(){download('inkstock-backup.json',JSON.stringify({products,tx,version:1},null,2),'application/json')}
