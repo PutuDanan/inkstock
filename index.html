@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f172a">
+<title>InkStock — Monitoring Tinta</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="login" class="login-wrap">
+  <div class="login-card">
+    <div class="brand-mark">IS</div><h1>InkStock</h1><p>Monitoring persediaan tinta printer</p>
+    <div id="setupNotice" class="notice">Hubungkan aplikasi dengan Supabase melalui konfigurasi di README. Untuk sementara, aplikasi dapat digunakan dalam mode lokal pada perangkat ini.</div>
+    <label>Email<input id="email" type="email" placeholder="email@kampus.ac.id"></label>
+    <label>Password<input id="password" type="password" placeholder="Password"></label>
+    <button id="loginBtn" class="primary full">Login / Daftar</button>
+    <button id="localBtn" class="secondary full">Gunakan Mode Lokal (perangkat ini)</button>
+    <small>Login / Daftar digunakan setelah konfigurasi cloud selesai.</small>
+  </div>
+</div>
+<div id="app" class="app hidden">
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">IS</div><div><strong>InkStock</strong><small>Inventory Monitoring</small></div></div>
+    <nav>
+      <button data-page="dashboard" class="nav active"><span>◫</span> Dashboard</button>
+      <button data-page="inventory" class="nav"><span>▦</span> Inventaris</button>
+      <button data-page="transactions" class="nav"><span>↔</span> Riwayat Transaksi</button>
+      <button data-page="settings" class="nav"><span>⚙</span> Pengaturan</button>
+    </nav>
+    <div class="sidebar-bottom"><div id="connectionLabel" class="connection">● Mode lokal</div><button id="logoutBtn" class="nav">↪ Keluar</button></div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><div><div class="eyebrow">IT SUPPORT • INVENTORY</div><h1 id="pageTitle">Dashboard</h1></div><div class="top-actions"><button id="refreshBtn" class="icon-btn" title="Refresh">⟳</button><button id="quickOutBtn" class="primary">− Stok keluar</button></div></header>
+    <section id="page-dashboard" class="page">
+      <div class="stats">
+        <div class="stat"><span>Total produk tinta</span><strong id="totalProducts">0</strong><small>Jenis / warna</small></div>
+        <div class="stat"><span>Total stok</span><strong id="totalStock">0</strong><small>Botol tersedia</small></div>
+        <div class="stat warning"><span>Stok menipis</span><strong id="lowCount">0</strong><small>Perlu diperhatikan</small></div>
+        <div class="stat danger"><span>Stok habis</span><strong id="outCount">0</strong><small>Perlu pengadaan</small></div>
+      </div>
+      <div id="alerts" class="alerts"></div>
+      <div class="section-head"><h2>Ringkasan stok</h2><button class="secondary" data-goto="inventory">Lihat inventaris →</button></div>
+      <div id="stockCards" class="stock-grid"></div>
+      <div class="section-head"><h2>Transaksi terbaru</h2><button class="secondary" data-goto="transactions">Semua transaksi →</button></div>
+      <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Tinta</th><th>Jenis</th><th>Jumlah</th><th>Peminta / Catatan</th></tr></thead><tbody id="recentBody"></tbody></table></div>
+    </section>
+    <section id="page-inventory" class="page hidden">
+      <div class="section-head"><div><h2>Daftar tinta</h2><p>Kelola seri, warna, kompatibilitas dan batas stok.</p></div><button id="addProductBtn" class="primary">+ Tambah tinta</button></div>
+      <div class="filters"><input id="inventorySearch" placeholder="Cari seri, warna, atau printer…"><select id="statusFilter"><option value="all">Semua status</option><option value="safe">Aman</option><option value="low">Menipis</option><option value="critical">Kritis (≤ 1)</option><option value="empty">Habis</option></select></div>
+      <div id="inventoryGrid" class="stock-grid"></div>
+    </section>
+    <section id="page-transactions" class="page hidden">
+      <div class="section-head"><div><h2>Riwayat transaksi</h2><p>Catatan tinta masuk dan keluar.</p></div><button id="exportBtn" class="secondary">↓ Export CSV</button></div>
+      <input id="transactionSearch" class="search-wide" placeholder="Cari tinta, nama peminta, atau catatan…">
+      <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Tinta</th><th>Transaksi</th><th>Jumlah</th><th>Nama peminta</th><th>Catatan</th></tr></thead><tbody id="transactionBody"></tbody></table></div>
+    </section>
+    <section id="page-settings" class="page hidden">
+      <div class="settings-card"><h2>Pengaturan aplikasi</h2><p>Mode lokal menyimpan data di browser perangkat. Untuk sinkronisasi lintas perangkat, konfigurasi Supabase.</p>
+        <div class="settings-row"><div><strong>Mode penyimpanan</strong><small id="storageMode">Local storage</small></div><button id="cloudSetupBtn" class="secondary">Konfigurasi cloud</button></div>
+        <div class="settings-row"><div><strong>Data awal tinta</strong><small>Tambahkan daftar 003 / 664 jika database kosong.</small></div><button id="seedBtn" class="secondary">Tambah tinta 003 & 664</button></div>
+        <div class="settings-row"><div><strong>Backup data lokal</strong><small>Unduh backup JSON untuk keamanan.</small></div><button id="backupBtn" class="secondary">Backup JSON</button></div>
+        <div class="settings-row"><div><strong>Import backup</strong><small>Memulihkan data JSON dari backup InkStock.</small></div><label class="secondary upload-label">Import JSON<input id="importFile" type="file" accept=".json,application/json"></label></div>
+        <div class="settings-row danger-row"><div><strong>Reset data lokal</strong><small>Hapus seluruh data dari perangkat ini.</small></div><button id="resetBtn" class="danger-btn">Reset</button></div>
+      </div>
+      <div class="settings-card"><h2>Setup cloud Supabase</h2><p>Jika cloud sudah dikonfigurasi, aplikasi dapat digunakan dari HP/PC berbeda. Jangan masukkan service-role key di aplikasi.</p><label>Project URL<input id="supabaseUrl" placeholder="https://xxxx.supabase.co"></label><label>Anon / publishable key<textarea id="supabaseKey" rows="2" placeholder="Supabase public anon key"></textarea></label><button id="saveCloudBtn" class="primary">Simpan konfigurasi</button><p class="fine">Konfigurasi disimpan pada browser ini. URL dan anon key bersifat publik; keamanan data tetap diatur dengan Row Level Security.</p></div>
+    </section>
+  </main>
+</div>
+<div id="modal" class="modal hidden"><div class="modal-card"><button id="modalClose" class="close">×</button><h2 id="modalTitle">Form</h2><div id="modalContent"></div></div></div>
+<div id="toast" class="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="app.js"></script>
+</body></html>
